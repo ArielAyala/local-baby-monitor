@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+
+# Build de producción y salida de Vite
+dist/
+dist-ssr/
+*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Variables de entorno (pueden tener secretos)
+.env
+.env.*
+!.env.example
+
+# Certificados locales generados por basicSsl (no se deben subir)
+*.pem
