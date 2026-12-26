@@ -26,16 +26,18 @@ export function Listener({ onBack }: { onBack: () => void }) {
   // Pide micrófono y lo suelta de inmediato. Esto hace que el navegador exponga
   // IPs reales en los candidatos ICE en vez de nombres .local (mDNS), que a veces
   // no se resuelven entre celulares. El oyente no envía audio.
+  // Es opcional: si no hay micrófono o se niega el permiso, se sigue igual.
   const prepare = async () => {
+    let warning = '';
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
       s.getTracks().forEach((t) => t.stop());
-      await keepScreenOn(true);
-      setReady(true);
-      setError('');
     } catch (e) {
-      setError('Se necesita permiso de micrófono para la conexión local: ' + (e as Error).message);
+      warning = 'Sin micrófono o permiso denegado; la conexión puede fallar en algunas redes. (' + (e as Error).message + ')';
     }
+    await keepScreenOn(true);
+    setReady(true);
+    setError(warning);
   };
 
   // Recibe la oferta del emisor y genera la respuesta
