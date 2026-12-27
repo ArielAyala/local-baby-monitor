@@ -42,4 +42,4 @@ Si la cámara no funciona, usa "Copiar/Pegar código".
 
 ## Stack
 
-Vite, React, TypeScript, `vite-plugin-pwa`, `qrcode` (generar QR), `jsqr` (leer QR), `lz-string` (compactar el código de conexión).
+Vite, React, TypeScript, `vite-plugin-pwa`, `qrcode` (generar QR), `jsqr` (leer QR), código compacto de conexión en Base32 (sin dependencias extra).

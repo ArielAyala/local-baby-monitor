@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RTC_CONFIG, waitForIceGathering } from '../lib/webrtc';
-import { encodeSignal, decodeSignal } from '../lib/signal';
+import { encodeSignal, decodeSignal, formatSignal } from '../lib/signal';
 import { keepScreenOn } from '../lib/wakeLock';
 import { QrShow } from '../components/QrShow';
 import { QrScan } from '../components/QrScan';
@@ -137,7 +137,7 @@ export function Listener({ onBack }: { onBack: () => void }) {
           <QrShow text={answerCode} />
           <details>
             <summary className="small">Ver código de texto</summary>
-            <textarea readOnly rows={3} value={answerCode} onFocus={(e) => e.currentTarget.select()} />
+            <textarea readOnly rows={3} value={formatSignal(answerCode)} onFocus={(e) => e.currentTarget.select()} />
           </details>
           <button className="secondary" onClick={reset}>Nueva conexión</button>
         </section>

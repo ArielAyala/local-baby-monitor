@@ -1,14 +1,162 @@
-import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
+// Código corto de conexión (offer/answer) para QR o para copiar a mano.
+//
+// No se transmite el SDP completo: solo lo imprescindible (ufrag/pwd ICE, huella DTLS,
+// SSRC y candidatos IPv4 locales). El otro extremo reconstruye el SDP con una plantilla
+// de audio Opus. Formato: bytes → Base32 Crockford (sin 0/O ni 1/I/L ambiguos).
+//
+// Estructura binaria:
+//   [tag] versión<<4 | esRespuesta
+//   [pt]  payload type de Opus
+//   [len][ufrag]  [len][pwd]
+//   [32] huella sha-256
+//   [4]  SSRC (0 en respuestas)
+//   [n]  nº de candidatos, cada uno: [4] IPv4 + [2] puerto
 
-// Codifica una descripción SDP (offer/answer) en texto corto y apto para QR.
+const VERSION = 1;
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const HOST_PRIORITY = 2130706431;
+
+function first(sdp: string, re: RegExp, what: string): string {
+  const m = sdp.match(re);
+  if (!m) throw new Error(`No se encontró ${what} en la descripción`);
+  return m[1];
+}
+
 export function encodeSignal(desc: RTCSessionDescription): string {
-  return compressToEncodedURIComponent(JSON.stringify({ type: desc.type, sdp: desc.sdp }));
+  const sdp = desc.sdp ?? '';
+  const isAnswer = desc.type === 'answer';
+
+  const ufrag = first(sdp, /^a=ice-ufrag:(\S+)/m, 'ufrag ICE');
+  const pwd = first(sdp, /^a=ice-pwd:(\S+)/m, 'pwd ICE');
+  const fpHex = first(sdp, /^a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/m, 'huella sha-256');
+  const pt = Number(first(sdp, /^a=rtpmap:(\d+) opus\/48000/im, 'códec Opus'));
+  const ssrcMatch = sdp.match(/^a=ssrc:(\d+)/m);
+  if (!ssrcMatch && !isAnswer) throw new Error('No se encontró SSRC en la oferta');
+  const ssrc = ssrcMatch && !isAnswer ? Number(ssrcMatch[1]) : 0;
+
+  const candidates = new Map<string, [number, number, number, number, number]>();
+  for (const m of sdp.matchAll(/^a=candidate:\S+ \d+ udp \d+ (\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}) (\d+) typ host/gim)) {
+    const parts = m.slice(1, 6).map(Number) as [number, number, number, number, number];
+    candidates.set(parts.join(' '), parts);
+  }
+  if (candidates.size === 0) throw new Error('No hay direcciones IPv4 locales');
+  if (candidates.size > 255) throw new Error('Demasiados candidatos');
+
+  const bytes: number[] = [];
+  bytes.push((VERSION << 4) | (isAnswer ? 1 : 0));
+  bytes.push(pt);
+  for (const s of [ufrag, pwd]) {
+    bytes.push(s.length, ...new TextEncoder().encode(s));
+  }
+  const fp = fpHex.split(':').map((h) => parseInt(h, 16));
+  if (fp.length !== 32) throw new Error('Huella sha-256 inválida');
+  bytes.push(...fp);
+  bytes.push((ssrc >>> 24) & 0xff, (ssrc >>> 16) & 0xff, (ssrc >>> 8) & 0xff, ssrc & 0xff);
+  bytes.push(candidates.size);
+  for (const [a, b, c, d, port] of candidates.values()) {
+    bytes.push(a, b, c, d, (port >>> 8) & 0xff, port & 0xff);
+  }
+  return toBase32(bytes);
 }
 
 export function decodeSignal(code: string): RTCSessionDescriptionInit {
-  const json = decompressFromEncodedURIComponent(code.trim());
-  if (!json) throw new Error('Código inválido');
-  const desc = JSON.parse(json) as RTCSessionDescriptionInit;
-  if (!desc.type || !desc.sdp) throw new Error('Código inválido');
-  return desc;
+  try {
+    const b = fromBase32(normalizeSignal(code));
+    let p = 0;
+    const take = (n: number): number[] => {
+      if (p + n > b.length) throw new Error('corto');
+      const out = Array.from(b.slice(p, p + n));
+      p += n;
+      return out;
+    };
+    const tag = take(1)[0];
+    if (tag >> 4 !== VERSION) throw new Error('versión');
+    const isAnswer = (tag & 1) === 1;
+    const pt = take(1)[0];
+    const ufrag = new TextDecoder().decode(Uint8Array.from(take(take(1)[0])));
+    const pwd = new TextDecoder().decode(Uint8Array.from(take(take(1)[0])));
+    const fp = take(32).map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':');
+    const ssrc = take(4).reduce((acc, x) => acc * 256 + x, 0);
+    const count = take(1)[0];
+    const cands: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const [a, bb, c, d, hi, lo] = take(6);
+      cands.push(`a=candidate:${i + 1} 1 udp ${HOST_PRIORITY} ${a}.${bb}.${c}.${d} ${hi * 256 + lo} typ host`);
+    }
+    if (p !== b.length || cands.length === 0 || !ufrag || !pwd) throw new Error('formato');
+
+    const lines = [
+      'v=0',
+      'o=- 0 0 IN IP4 127.0.0.1',
+      's=-',
+      't=0 0',
+      'a=group:BUNDLE 0',
+      `m=audio 9 UDP/TLS/RTP/SAVPF ${pt}`,
+      'c=IN IP4 0.0.0.0',
+      'a=rtcp:9 IN IP4 0.0.0.0',
+      `a=ice-ufrag:${ufrag}`,
+      `a=ice-pwd:${pwd}`,
+      `a=fingerprint:sha-256 ${fp}`,
+      `a=setup:${isAnswer ? 'active' : 'actpass'}`,
+      'a=mid:0',
+      isAnswer ? 'a=recvonly' : 'a=sendrecv',
+      'a=rtcp-mux',
+      `a=rtpmap:${pt} opus/48000/2`,
+      `a=fmtp:${pt} minptime=10;useinbandfec=1`,
+      ...cands,
+    ];
+    if (!isAnswer) {
+      lines.push(
+        `a=ssrc:${ssrc} cname:baby`,
+        `a=ssrc:${ssrc} msid:baby-stream baby-audio`,
+        'a=msid:baby-stream baby-audio',
+      );
+    }
+    return { type: isAnswer ? 'answer' : 'offer', sdp: lines.join('\r\n') + '\r\n' };
+  } catch {
+    throw new Error('Código inválido');
+  }
+}
+
+// Texto legible para mostrar y copiar: grupos de 4 separados por guiones.
+export function formatSignal(code: string): string {
+  return code.match(/.{1,4}/g)?.join('-') ?? '';
+}
+
+// Acepta minúsculas, espacios, guiones y las confusiones típicas de Crockford.
+function normalizeSignal(code: string): string {
+  return code.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
+function toBase32(bytes: number[]): string {
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const byte of bytes) {
+    value = ((value << 8) | byte) & 0xffff;
+    bits += 8;
+    while (bits >= 5) {
+      out += ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
+function fromBase32(s: string): Uint8Array {
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const ch of s) {
+    const idx = ALPHABET.indexOf(ch);
+    if (idx < 0) throw new Error('carácter');
+    value = ((value << 5) | idx) & 0xffff;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Uint8Array.from(out);
 }

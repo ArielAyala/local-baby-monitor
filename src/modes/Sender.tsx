@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RTC_CONFIG, waitForIceGathering } from '../lib/webrtc';
-import { encodeSignal, decodeSignal } from '../lib/signal';
+import { encodeSignal, decodeSignal, formatSignal } from '../lib/signal';
 import { useAudioLevel } from '../lib/audioLevel';
 import { keepScreenOn } from '../lib/wakeLock';
 import { QrShow } from '../components/QrShow';
@@ -141,7 +141,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
               <QrShow text={s.offerCode} />
               <details>
                 <summary className="small">Ver código de texto</summary>
-                <textarea readOnly rows={3} value={s.offerCode} onFocus={(e) => e.currentTarget.select()} />
+                <textarea readOnly rows={3} value={formatSignal(s.offerCode)} onFocus={(e) => e.currentTarget.select()} />
               </details>
               <p className="small">2) Luego lee la respuesta del oyente:</p>
               <div className="row">
