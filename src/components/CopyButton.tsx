@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Copia `text` al portapapeles y muestra confirmación breve en el botón.
+// Copies `text` to the clipboard and briefly shows a confirmation on the button.
 export function CopyButton({ text, label = '📋 Copiar código' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -16,7 +16,7 @@ export function CopyButton({ text, label = '📋 Copiar código' }: { text: stri
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
       } else {
-        // Respaldo para navegadores sin Clipboard API
+        // Fallback for browsers without the Clipboard API
         const ta = document.createElement('textarea');
         ta.value = text;
         ta.setAttribute('readonly', '');

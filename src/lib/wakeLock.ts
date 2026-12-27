@@ -1,5 +1,5 @@
-// Mantiene la pantalla encendida mientras la app está activa.
-// Se vuelve a pedir al regresar a la pestaña (el navegador lo libera al cambiar de app).
+// Keeps the screen on while the app is active.
+// Re-requested when returning to the tab (the browser releases it when switching apps).
 let sentinel: WakeLockSentinel | null = null;
 let wanted = false;
 
@@ -8,7 +8,7 @@ async function acquire() {
   try {
     sentinel = await navigator.wakeLock.request('screen');
   } catch {
-    // Sin soporte o denegado: la app sigue funcionando
+    // Unsupported or denied: the app keeps working
   }
 }
 

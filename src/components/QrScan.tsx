@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 
-// Usa la cámara trasera y decodifica QR con jsQR (BarcodeDetector no existe en iOS Safari).
+// Uses the rear camera and decodes QR codes with jsQR (BarcodeDetector does not exist on iOS Safari).
 export function QrScan({ onResult, onCancel }: { onResult: (text: string) => void; onCancel: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onResultRef = useRef(onResult);

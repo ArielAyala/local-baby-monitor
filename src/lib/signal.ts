@@ -1,16 +1,16 @@
-// Código corto de conexión (offer/answer) para QR o para copiar a mano.
+// Short connection code (offer/answer) for QR or for copying by hand.
 //
-// No se transmite el SDP completo: solo lo imprescindible (ufrag/pwd ICE, huella DTLS,
-// SSRC y candidatos IPv4 locales). El otro extremo reconstruye el SDP con una plantilla
-// de audio Opus. Formato: bytes → Base32 Crockford (sin 0/O ni 1/I/L ambiguos).
+// The full SDP is not transmitted: only what is essential (ICE ufrag/pwd, DTLS fingerprint,
+// SSRC and local IPv4 candidates). The other end rebuilds the SDP from an Opus audio
+// template. Format: bytes → Base32 Crockford (without the ambiguous 0/O and 1/I/L).
 //
-// Estructura binaria:
-//   [tag] versión<<4 | esRespuesta
-//   [pt]  payload type de Opus
+// Binary layout:
+//   [tag] version<<4 | isAnswer
+//   [pt]  Opus payload type
 //   [len][ufrag]  [len][pwd]
-//   [32] huella sha-256
-//   [4]  SSRC (0 en respuestas)
-//   [n]  nº de candidatos, cada uno: [4] IPv4 + [2] puerto
+//   [32] sha-256 fingerprint
+//   [4]  SSRC (0 in answers)
+//   [n]  number of candidates, each: [4] IPv4 + [2] port
 
 const VERSION = 1;
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -118,12 +118,12 @@ export function decodeSignal(code: string): RTCSessionDescriptionInit {
   }
 }
 
-// Texto legible para mostrar y copiar: grupos de 4 separados por guiones.
+// Human-readable text for display and copying: groups of 4 separated by dashes.
 export function formatSignal(code: string): string {
   return code.match(/.{1,4}/g)?.join('-') ?? '';
 }
 
-// Acepta minúsculas, espacios, guiones y las confusiones típicas de Crockford.
+// Accepts lowercase, spaces, dashes and the usual Crockford look-alike substitutions.
 function normalizeSignal(code: string): string {
   return code.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
 }

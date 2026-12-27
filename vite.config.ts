@@ -5,13 +5,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
-  // Rutas relativas: funciona en GitHub Pages aunque esté en un subdirectorio
+  // Relative paths: works on GitHub Pages even when served from a subdirectory
   base: './',
-  // Versión de package.json (se cambia con `npm version`)
+  // Version from package.json (changed with `npm version`)
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
-    basicSsl(), // HTTPS en dev (el micrófono y la cámara requieren contexto seguro)
+    basicSsl(), // HTTPS in dev (microphone and camera require a secure context)
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],

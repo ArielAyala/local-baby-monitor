@@ -25,8 +25,8 @@ export function Listener({ onBack }: { onBack: () => void }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
 
-  // AudioContext para el medidor. Se crea dentro de un toque (Empezar / Escuchar)
-  // porque iOS lo deja suspendido si se crea fuera de un gesto del usuario.
+  // AudioContext for the meter. It is created inside a tap (Start / Listen)
+  // because iOS leaves it suspended if it is created outside a user gesture.
   const ctxRef = useRef<AudioContext | null>(null);
   const [meterCtx, setMeterCtx] = useState<AudioContext | null>(null);
   const level = useAudioLevel(remote, meterCtx);
@@ -47,15 +47,15 @@ export function Listener({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  // Pide micrófono y lo suelta de inmediato. Esto hace que el navegador exponga
-  // IPs reales en los candidatos ICE en vez de nombres .local (mDNS), que a veces
-  // no se resuelven entre celulares. El oyente no envía audio.
-  // Es opcional: si no hay micrófono o se niega el permiso, se sigue igual.
+  // Requests the microphone and releases it immediately. This makes the browser expose
+  // real IPs in the ICE candidates instead of .local names (mDNS), which sometimes
+  // fail to resolve between phones. The listener does not send audio.
+  // It is optional: if there is no microphone or permission is denied, it continues anyway.
   const prepare = async () => {
     unlockAudio();
     let warning = '';
-    // Si el equipo no tiene micrófono (p. ej. una PC de escritorio), no se pide nada:
-    // el oyente no reproduce ni graba por ese medio, solo se usa para el paso ICE.
+    // If the device has no microphone (e.g. a desktop PC), nothing is requested:
+    // the listener does not play or record through it, it is only used for the ICE step.
     const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
     if (devices.some((d) => d.kind === 'audioinput')) {
       try {
@@ -70,7 +70,7 @@ export function Listener({ onBack }: { onBack: () => void }) {
     setReady(true);
   };
 
-  // Recibe la oferta del emisor y genera la respuesta
+  // Receives the sender's offer and generates the answer
   const handleOffer = async (code: string) => {
     setWorking(true);
     setError('');
@@ -86,7 +86,7 @@ export function Listener({ onBack }: { onBack: () => void }) {
         if (!audio || !stream) return;
         audio.srcObject = stream;
         setRemote(stream);
-        // Puede fallar por la política de autoplay: en ese caso se pide un toque.
+        // May fail due to the autoplay policy: in that case a tap is requested.
         audio.play().then(() => setNeedsTap(false), () => setNeedsTap(true));
       };
       pc.onconnectionstatechange = () => setConnState(pc.connectionState);
@@ -146,7 +146,7 @@ export function Listener({ onBack }: { onBack: () => void }) {
     );
   }
 
-  // Mensaje principal según el paso en que está la conexión
+  // Main message depending on the connection step
   let status: { text: string; tone: 'idle' | 'wait' | 'ok' | 'bad' };
   if (working) {
     status = { text: 'Generando tu código de respuesta…', tone: 'wait' };
@@ -174,7 +174,7 @@ export function Listener({ onBack }: { onBack: () => void }) {
         <span className="small">Estado de la conexión: {connLabel(connState)}</span>
       </section>
 
-      {/* Siempre montado: el ref debe existir al llegar el audio */}
+      {/* Always mounted: the ref must exist when audio arrives */}
       <audio
         ref={audioRef}
         controls

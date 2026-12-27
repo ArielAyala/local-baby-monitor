@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-// Devuelve el nivel de audio (0..1) de un MediaStream, para ver que el audio está llegando.
-// Si se pasa un AudioContext ya creado (p. ej. dentro de un toque, para que iOS lo deje
-// correr), se reutiliza y no se cierra aquí.
+// Returns the audio level (0..1) of a MediaStream, to show that audio is arriving.
+// If an already-created AudioContext is passed (e.g. created inside a tap, so iOS lets
+// it run), it is reused and not closed here.
 export function useAudioLevel(stream: MediaStream | null, sharedCtx: AudioContext | null = null): number {
   const [level, setLevel] = useState(0);
 

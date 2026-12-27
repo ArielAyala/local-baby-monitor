@@ -1,8 +1,8 @@
-// Sin servidores STUN/TURN: la conexión usa solo candidatos locales (misma WiFi).
+// No STUN/TURN servers: the connection uses only local candidates (same WiFi).
 export const RTC_CONFIG: RTCConfiguration = { iceServers: [] };
 
-// Espera a que el navegador termine de recopilar candidatos ICE, para que la
-// oferta/respuesta contenga todas las direcciones y pueda copiarse en un QR.
+// Waits for the browser to finish gathering ICE candidates, so the
+// offer/answer contains all addresses and can be copied into a QR code.
 export function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 4000): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((resolve) => {

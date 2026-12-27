@@ -12,7 +12,7 @@ import { connLabel, connTone } from '../lib/connState';
 interface SessionView {
   id: number;
   offerCode: string;
-  state: string; // connectionState de WebRTC (solo tiene sentido si answered)
+  state: string; // WebRTC connectionState (only meaningful if answered)
   answered: boolean;
 }
 
@@ -28,7 +28,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('');
   const level = useAudioLevel(stream);
 
-  // Al salir de la pantalla, cerrar todo
+  // On leaving the screen, close everything
   useEffect(() => {
     const map = pcs.current;
     return () => {
@@ -44,7 +44,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
 
   const start = async () => {
     try {
-      // Sin cancelación de eco ni supresión de ruido: queremos oír llantos suaves.
+      // No echo cancellation or noise suppression: we want to hear soft cries.
       const s = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
       });
@@ -67,7 +67,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
     void keepScreenOn(false);
   };
 
-  // Crea una conexión para un oyente nuevo y genera su oferta (código QR)
+  // Creates a connection for a new listener and generates its offer (QR code)
   const addListener = async () => {
     const s = streamRef.current;
     if (!s) return;
@@ -90,7 +90,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
     }
   };
 
-  // Aplica la respuesta (código del oyente) a la conexión correspondiente
+  // Applies the answer (listener's code) to the matching connection
   const applyAnswer = async (id: number, code: string) => {
     const pc = pcs.current.get(id);
     if (!pc) return;

@@ -1,4 +1,4 @@
-// Traduce el estado de RTCPeerConnection a un texto claro para el usuario.
+// Translates the RTCPeerConnection state into clear text for the user.
 export type ConnTone = 'idle' | 'wait' | 'ok' | 'bad';
 
 const LABELS: Record<string, string> = {
