@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
-// Devuelve el nivel de audio (0..1) de un MediaStream, para ver que el emisor capta sonido.
-export function useAudioLevel(stream: MediaStream | null): number {
+// Devuelve el nivel de audio (0..1) de un MediaStream, para ver que el audio está llegando.
+// Si se pasa un AudioContext ya creado (p. ej. dentro de un toque, para que iOS lo deje
+// correr), se reutiliza y no se cierra aquí.
+export function useAudioLevel(stream: MediaStream | null, sharedCtx: AudioContext | null = null): number {
   const [level, setLevel] = useState(0);
 
   useEffect(() => {
@@ -9,7 +11,8 @@ export function useAudioLevel(stream: MediaStream | null): number {
       setLevel(0);
       return;
     }
-    const ctx = new AudioContext();
+    const ownsCtx = !sharedCtx;
+    const ctx = sharedCtx ?? new AudioContext();
     const source = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
@@ -32,9 +35,9 @@ export function useAudioLevel(stream: MediaStream | null): number {
     return () => {
       cancelAnimationFrame(raf);
       source.disconnect();
-      void ctx.close();
+      if (ownsCtx) void ctx.close();
     };
-  }, [stream]);
+  }, [stream, sharedCtx]);
 
   return level;
 }

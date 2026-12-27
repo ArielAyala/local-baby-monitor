@@ -27,6 +27,11 @@ audio { width: 100%; }
 .muted { color: #999; }
 .small { font-size: 0.85rem; color: #aaa; }
 .warn { color: #fca5a5; background: #3f1d1d; padding: 8px; border-radius: 6px; }
+.status { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; margin: 0; background: #1c1c1c; border-left: 4px solid #555; }
+.status.ok { border-left-color: #22c55e; background: #0f2a1a; }
+.status.wait { border-left-color: #eab308; background: #2a2510; }
+.status.bad { border-left-color: #ef4444; background: #3f1d1d; }
+.status.idle { border-left-color: #3b82f6; }
 .home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .home > .container { flex: 1; width: 100%; box-sizing: border-box; }
 .footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; color: #999; }

@@ -4,13 +4,15 @@ import { encodeSignal, decodeSignal, formatSignal } from '../lib/signal';
 import { useAudioLevel } from '../lib/audioLevel';
 import { keepScreenOn } from '../lib/wakeLock';
 import { QrShow } from '../components/QrShow';
+import { CopyButton } from '../components/CopyButton';
 import { QrScan } from '../components/QrScan';
 import { LevelMeter } from '../components/LevelMeter';
+import { connLabel, connTone } from '../lib/connState';
 
 interface SessionView {
   id: number;
   offerCode: string;
-  state: string; // connectionState de WebRTC, o 'esperando respuesta'
+  state: string; // connectionState de WebRTC (solo tiene sentido si answered)
   answered: boolean;
 }
 
@@ -79,7 +81,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
       await waitForIceGathering(pc);
       setSessions((list) => [
         ...list,
-        { id, offerCode: encodeSignal(pc.localDescription!), state: 'esperando respuesta', answered: false },
+        { id, offerCode: encodeSignal(pc.localDescription!), state: 'new', answered: false },
       ]);
     } catch (e) {
       setError('No se pudo crear la oferta: ' + (e as Error).message);
@@ -96,7 +98,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
       const desc = decodeSignal(code);
       if (desc.type !== 'answer') throw new Error('Ese código no es una respuesta del oyente');
       await pc.setRemoteDescription(desc);
-      patch(id, { answered: true });
+      patch(id, { answered: true, state: pc.connectionState });
       setError('');
     } catch (e) {
       setError('Respuesta inválida: ' + (e as Error).message);
@@ -133,12 +135,20 @@ export function Sender({ onBack }: { onBack: () => void }) {
       {sessions.map((s) => (
         <section key={s.id} className="card">
           <p>
-            <strong>Oyente {s.id}</strong> — {s.answered ? s.state : 'esperando respuesta'}
+            <strong>Oyente {s.id}</strong> — {s.answered ? connLabel(s.state) : 'esperando que escanee su respuesta'}
           </p>
+          {s.answered && connTone(s.state) !== 'ok' && (
+            <p className={`status ${connTone(s.state)}`}>
+              {s.state === 'failed'
+                ? 'La conexión falló. Revisa la WiFi y usa "Quitar oyente" y "Añadir oyente".'
+                : 'Conectando con el oyente…'}
+            </p>
+          )}
           {!s.answered && (
             <>
               <p className="small">1) El oyente escanea este QR (o pega el código):</p>
               <QrShow text={s.offerCode} />
+              <CopyButton text={formatSignal(s.offerCode)} />
               <details>
                 <summary className="small">Ver código de texto</summary>
                 <textarea readOnly rows={3} value={formatSignal(s.offerCode)} onFocus={(e) => e.currentTarget.select()} />
