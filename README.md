@@ -12,6 +12,17 @@ npm run dev      # HTTPS local (basicSsl) para probar en la red
 npm run build    # genera dist/
 ```
 
+## Versiones
+
+La versión se lee de `package.json` y se muestra al pie de la pantalla principal.
+
+```bash
+npm version patch   # o minor / major: actualiza package.json, hace commit y crea el tag vX.Y.Z
+git push --follow-tags
+```
+
+`npm version` requiere el árbol de git limpio. El push a `main` dispara el deploy.
+
 ## Despliegue (GitHub Pages)
 
 1. Sube el repositorio a GitHub.
