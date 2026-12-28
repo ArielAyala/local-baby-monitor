@@ -8,6 +8,7 @@ import { CopyButton } from '../components/CopyButton';
 import { QrScan } from '../components/QrScan';
 import { LevelMeter } from '../components/LevelMeter';
 import { connLabel, connTone } from '../lib/connState';
+import { createControlChannel, parseControl, sendControl } from '../lib/control';
 
 interface SessionView {
   id: number;
@@ -20,8 +21,12 @@ export function Sender({ onBack }: { onBack: () => void }) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pcs = useRef(new Map<number, RTCPeerConnection>());
+  const dcs = useRef(new Map<number, RTCDataChannel>()); // canal de control por oyente
   const nextId = useRef(1);
   const [sessions, setSessions] = useState<SessionView[]>([]);
+  // Pausa global: se apaga el micrófono para todos los oyentes. La fuente de verdad es el emisor.
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
   const [scanFor, setScanFor] = useState<number | null>(null);
   const [pasteFor, setPasteFor] = useState<number | null>(null);
   const [pasteText, setPasteText] = useState('');
@@ -31,9 +36,11 @@ export function Sender({ onBack }: { onBack: () => void }) {
   // On leaving the screen, close everything
   useEffect(() => {
     const map = pcs.current;
+    const channels = dcs.current;
     return () => {
       map.forEach((pc) => pc.close());
       map.clear();
+      channels.clear();
       streamRef.current?.getTracks().forEach((t) => t.stop());
       void keepScreenOn(false);
     };
@@ -57,9 +64,21 @@ export function Sender({ onBack }: { onBack: () => void }) {
     }
   };
 
+  // Pausa o reanuda el micrófono para todos y avisa a cada oyente conectado.
+  // track.enabled = false envía silencio; la conexión sigue viva para reanudar sin escanear.
+  const setPausedAll = (value: boolean) => {
+    pausedRef.current = value;
+    setPaused(value);
+    streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = !value; });
+    dcs.current.forEach((dc) => sendControl(dc, { type: 'state', paused: value }));
+  };
+
   const stop = () => {
     pcs.current.forEach((pc) => pc.close());
     pcs.current.clear();
+    dcs.current.clear();
+    pausedRef.current = false;
+    setPaused(false);
     setSessions([]);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -74,6 +93,14 @@ export function Sender({ onBack }: { onBack: () => void }) {
     const id = nextId.current++;
     const pc = new RTCPeerConnection(RTC_CONFIG);
     s.getTracks().forEach((t) => pc.addTrack(t, s));
+    // Debe crearse antes de la oferta para que la oferta incluya la sección de datos
+    const dc = createControlChannel(pc);
+    dc.onopen = () => sendControl(dc, { type: 'state', paused: pausedRef.current });
+    dc.onmessage = (e) => {
+      const msg = parseControl(e.data);
+      if (msg?.type === 'set-paused') setPausedAll(msg.paused);
+    };
+    dcs.current.set(id, dc);
     pcs.current.set(id, pc);
     pc.onconnectionstatechange = () => patch(id, { state: pc.connectionState });
     try {
@@ -87,6 +114,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
       setError('No se pudo crear la oferta: ' + (e as Error).message);
       pc.close();
       pcs.current.delete(id);
+      dcs.current.delete(id);
     }
   };
 
@@ -108,6 +136,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
   const removeListener = (id: number) => {
     pcs.current.get(id)?.close();
     pcs.current.delete(id);
+    dcs.current.delete(id);
     setSessions((list) => list.filter((s) => s.id !== id));
   };
 
@@ -129,6 +158,13 @@ export function Sender({ onBack }: { onBack: () => void }) {
       <h2>Emisor activo 🔴</h2>
       <p className="small">Nivel del micrófono:</p>
       <LevelMeter level={level} />
+
+      {paused && (
+        <p className="status wait"><strong>⏸ Escucha en pausa: no se envía audio a los oyentes.</strong></p>
+      )}
+      <button className="big" onClick={() => setPausedAll(!paused)}>
+        {paused ? '▶ Reanudar escucha' : '⏸ Pausar escucha'}
+      </button>
 
       <button className="big" onClick={addListener}>➕ Añadir oyente</button>
 

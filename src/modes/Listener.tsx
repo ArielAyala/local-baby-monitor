@@ -4,6 +4,7 @@ import { encodeSignal, decodeSignal, formatSignal } from '../lib/signal';
 import { keepScreenOn } from '../lib/wakeLock';
 import { useAudioLevel } from '../lib/audioLevel';
 import { connLabel } from '../lib/connState';
+import { createControlChannel, parseControl, sendControl } from '../lib/control';
 import { QrShow } from '../components/QrShow';
 import { CopyButton } from '../components/CopyButton';
 import { QrScan } from '../components/QrScan';
@@ -22,8 +23,12 @@ export function Listener({ onBack }: { onBack: () => void }) {
   const [needsTap, setNeedsTap] = useState(false);
   const [micWarning, setMicWarning] = useState('');
   const [error, setError] = useState('');
+  // Control remoto: el emisor confirma el estado de pausa por el canal de datos
+  const [channelOpen, setChannelOpen] = useState(false);
+  const [emitterPaused, setEmitterPaused] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  const dcRef = useRef<RTCDataChannel | null>(null);
 
   // AudioContext for the meter. It is created inside a tap (Start / Listen)
   // because iOS leaves it suspended if it is created outside a user gesture.
@@ -80,6 +85,15 @@ export function Listener({ onBack }: { onBack: () => void }) {
       pcRef.current?.close();
       const pc = new RTCPeerConnection(RTC_CONFIG);
       pcRef.current = pc;
+      // Antes de la respuesta: la sección de datos ya viene en la oferta
+      const dc = createControlChannel(pc);
+      dcRef.current = dc;
+      dc.onopen = () => setChannelOpen(true);
+      dc.onclose = () => setChannelOpen(false);
+      dc.onmessage = (e) => {
+        const msg = parseControl(e.data);
+        if (msg?.type === 'state') setEmitterPaused(msg.paused);
+      };
       pc.ontrack = (e) => {
         const stream = e.streams[0];
         const audio = audioRef.current;
@@ -102,9 +116,17 @@ export function Listener({ onBack }: { onBack: () => void }) {
     }
   };
 
+  // Pide al emisor pausar o reanudar. La UI cambia cuando el emisor lo confirma.
+  const requestPause = () => {
+    sendControl(dcRef.current, { type: 'set-paused', paused: !emitterPaused });
+  };
+
   const reset = () => {
     pcRef.current?.close();
     pcRef.current = null;
+    dcRef.current = null;
+    setChannelOpen(false);
+    setEmitterPaused(false);
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.srcObject = null;
@@ -150,6 +172,8 @@ export function Listener({ onBack }: { onBack: () => void }) {
   let status: { text: string; tone: 'idle' | 'wait' | 'ok' | 'bad' };
   if (working) {
     status = { text: 'Generando tu código de respuesta…', tone: 'wait' };
+  } else if (connState === 'connected' && emitterPaused) {
+    status = { text: 'En pausa: el emisor no está enviando audio.', tone: 'wait' };
   } else if (connState === 'connected') {
     status = { text: 'Conectado: recibiendo audio del emisor', tone: 'ok' };
   } else if (connState === 'failed') {
@@ -182,8 +206,13 @@ export function Listener({ onBack }: { onBack: () => void }) {
         onPlaying={() => { setPlaying(true); setNeedsTap(false); }}
         onPause={() => setPlaying(false)}
       />
-      <button className="big" onClick={togglePlay}>
-        {playing ? '⏸ Pausar' : '▶ Escuchar'}
+      {channelOpen && (
+        <button className="big" onClick={requestPause}>
+          {emitterPaused ? '▶ Reanudar emisor' : '⏸ Pausar emisor'}
+        </button>
+      )}
+      <button className="secondary" onClick={togglePlay}>
+        {playing ? '⏸ Pausar en este celular' : '▶ Escuchar en este celular'}
       </button>
       {needsTap && (
         <p className="warn">El navegador bloqueó el audio automático. Toca ▶ Escuchar para oírlo.</p>
@@ -194,9 +223,11 @@ export function Listener({ onBack }: { onBack: () => void }) {
           <p className="small">Nivel del audio recibido:</p>
           <LevelMeter level={level} />
           <p className="small">
-            {level > 0.02
-              ? '🔊 Llega sonido del emisor.'
-              : '🔇 Sin sonido por ahora. Si el bebé está en silencio es normal; si siempre es así, revisa el emisor.'}
+            {emitterPaused
+              ? '⏸ El emisor está en pausa.'
+              : level > 0.02
+                ? '🔊 Llega sonido del emisor.'
+                : '🔇 Sin sonido por ahora. Si el bebé está en silencio es normal; si siempre es así, revisa el emisor.'}
           </p>
         </section>
       )}

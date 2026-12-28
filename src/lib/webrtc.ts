@@ -1,5 +1,7 @@
 // No STUN/TURN servers: the connection uses only local candidates (same WiFi).
-export const RTC_CONFIG: RTCConfiguration = { iceServers: [] };
+// max-bundle: audio and the control channel share one transport, so the connection
+// code carries a single set of ICE credentials and candidates.
+export const RTC_CONFIG: RTCConfiguration = { iceServers: [], bundlePolicy: 'max-bundle' };
 
 // Waits for the browser to finish gathering ICE candidates, so the
 // offer/answer contains all addresses and can be copied into a QR code.

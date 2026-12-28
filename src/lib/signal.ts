@@ -1,8 +1,9 @@
 // Short connection code (offer/answer) for QR or for copying by hand.
 //
 // The full SDP is not transmitted: only what is essential (ICE ufrag/pwd, DTLS fingerprint,
-// SSRC and local IPv4 candidates). The other end rebuilds the SDP from an Opus audio
-// template. Format: bytes → Base32 Crockford (without the ambiguous 0/O and 1/I/L).
+// SSRC and local IPv4 candidates). The other end rebuilds the SDP from a template with an
+// Opus audio section (mid 0) and a data channel section (mid 1, control channel) bundled
+// on the same transport. Format: bytes → Base32 Crockford (without the ambiguous 0/O and 1/I/L).
 //
 // Binary layout:
 //   [tag] version<<4 | isAnswer
@@ -12,7 +13,7 @@
 //   [4]  SSRC (0 in answers)
 //   [n]  number of candidates, each: [4] IPv4 + [2] port
 
-const VERSION = 1;
+const VERSION = 2; // v2 añade la sección de canal de datos (control de pausa)
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PRIORITY = 2130706431;
 
@@ -85,33 +86,49 @@ export function decodeSignal(code: string): RTCSessionDescriptionInit {
     }
     if (p !== b.length || cands.length === 0 || !ufrag || !pwd) throw new Error('formato');
 
-    const lines = [
-      'v=0',
-      'o=- 0 0 IN IP4 127.0.0.1',
-      's=-',
-      't=0 0',
-      'a=group:BUNDLE 0',
-      `m=audio 9 UDP/TLS/RTP/SAVPF ${pt}`,
-      'c=IN IP4 0.0.0.0',
-      'a=rtcp:9 IN IP4 0.0.0.0',
+    // ICE y DTLS son los mismos para ambas secciones (BUNDLE: un solo transporte)
+    const transport = [
       `a=ice-ufrag:${ufrag}`,
       `a=ice-pwd:${pwd}`,
       `a=fingerprint:sha-256 ${fp}`,
       `a=setup:${isAnswer ? 'active' : 'actpass'}`,
+      ...cands,
+    ];
+    const audio = [
+      `m=audio 9 UDP/TLS/RTP/SAVPF ${pt}`,
+      'c=IN IP4 0.0.0.0',
+      'a=rtcp:9 IN IP4 0.0.0.0',
+      ...transport,
       'a=mid:0',
       isAnswer ? 'a=recvonly' : 'a=sendrecv',
       'a=rtcp-mux',
       `a=rtpmap:${pt} opus/48000/2`,
       `a=fmtp:${pt} minptime=10;useinbandfec=1`,
-      ...cands,
     ];
     if (!isAnswer) {
-      lines.push(
+      audio.push(
         `a=ssrc:${ssrc} cname:baby`,
         `a=ssrc:${ssrc} msid:baby-stream baby-audio`,
         'a=msid:baby-stream baby-audio',
       );
     }
+    const data = [
+      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+      'c=IN IP4 0.0.0.0',
+      ...transport,
+      'a=mid:1',
+      'a=sctp-port:5000',
+      'a=max-message-size:262144',
+    ];
+    const lines = [
+      'v=0',
+      'o=- 0 0 IN IP4 127.0.0.1',
+      's=-',
+      't=0 0',
+      'a=group:BUNDLE 0 1',
+      ...audio,
+      ...data,
+    ];
     return { type: isAnswer ? 'answer' : 'offer', sdp: lines.join('\r\n') + '\r\n' };
   } catch {
     throw new Error('Código inválido');
