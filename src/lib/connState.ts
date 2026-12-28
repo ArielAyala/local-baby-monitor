@@ -1,18 +1,12 @@
+import { getStrings } from './i18n';
+
 // Translates the RTCPeerConnection state into clear text for the user.
 export type ConnTone = 'idle' | 'wait' | 'ok' | 'bad';
 
-const LABELS: Record<string, string> = {
-  'sin conexión': 'Sin conexión',
-  new: 'Preparando…',
-  connecting: 'Conectando…',
-  connected: 'Conectado',
-  disconnected: 'Interrumpida, reintentando…',
-  failed: 'Falló la conexión',
-  closed: 'Cerrada',
-};
-
+// 'idle' is the value used before any connection exists (not a translated string).
 export function connLabel(state: string): string {
-  return LABELS[state] ?? state;
+  const c = getStrings().conn;
+  return (c as Record<string, string>)[state] ?? state;
 }
 
 export function connTone(state: string): ConnTone {

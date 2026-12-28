@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 
 // Copies `text` to the clipboard and briefly shows a confirmation on the button.
-export function CopyButton({ text, label = '📋 Copiar código' }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!copied && !failed) return;
-    const t = setTimeout(() => { setCopied(false); setFailed(false); }, 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => { setCopied(false); setFailed(false); }, 2000);
+    return () => clearTimeout(timer);
   }, [copied, failed]);
 
   const copy = async () => {
@@ -36,7 +38,7 @@ export function CopyButton({ text, label = '📋 Copiar código' }: { text: stri
 
   return (
     <button className="secondary" onClick={copy}>
-      {copied ? '✅ Copiado' : failed ? 'No se pudo copiar' : label}
+      {copied ? t.qr.copied : failed ? t.qr.copyFailed : (label ?? t.qr.copy)}
     </button>
   );
 }

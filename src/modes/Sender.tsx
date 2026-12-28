@@ -9,6 +9,7 @@ import { QrScan } from '../components/QrScan';
 import { LevelMeter } from '../components/LevelMeter';
 import { connLabel, connTone } from '../lib/connState';
 import { createControlChannel, parseControl, sendControl } from '../lib/control';
+import { useI18n } from '../lib/i18n';
 
 interface SessionView {
   id: number;
@@ -18,6 +19,7 @@ interface SessionView {
 }
 
 export function Sender({ onBack }: { onBack: () => void }) {
+  const { t } = useI18n();
   const [stream, setStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pcs = useRef(new Map<number, RTCPeerConnection>());
@@ -25,8 +27,9 @@ export function Sender({ onBack }: { onBack: () => void }) {
   const nextId = useRef(1);
   const [sessions, setSessions] = useState<SessionView[]>([]);
   // Pausa global: se apaga el micrófono para todos los oyentes. La fuente de verdad es el emisor.
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
+  // Empieza pausada: al emparejar el oyente suele estar junto al emisor y sonaría el acople.
+  const [paused, setPaused] = useState(true);
+  const pausedRef = useRef(true);
   const [scanFor, setScanFor] = useState<number | null>(null);
   const [pasteFor, setPasteFor] = useState<number | null>(null);
   const [pasteText, setPasteText] = useState('');
@@ -55,12 +58,14 @@ export function Sender({ onBack }: { onBack: () => void }) {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
       });
+      // Silencio desde el inicio: se reanuda desde el oyente o desde este celular.
+      s.getAudioTracks().forEach((t) => { t.enabled = !pausedRef.current; });
       streamRef.current = s;
       setStream(s);
       await keepScreenOn(true);
       setError('');
     } catch (e) {
-      setError('No se pudo usar el micrófono: ' + (e as Error).message);
+      setError(t.sender.micError + (e as Error).message);
     }
   };
 
@@ -77,8 +82,8 @@ export function Sender({ onBack }: { onBack: () => void }) {
     pcs.current.forEach((pc) => pc.close());
     pcs.current.clear();
     dcs.current.clear();
-    pausedRef.current = false;
-    setPaused(false);
+    pausedRef.current = true;
+    setPaused(true);
     setSessions([]);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -111,7 +116,7 @@ export function Sender({ onBack }: { onBack: () => void }) {
         { id, offerCode: encodeSignal(pc.localDescription!), state: 'new', answered: false },
       ]);
     } catch (e) {
-      setError('No se pudo crear la oferta: ' + (e as Error).message);
+      setError(t.sender.offerError + (e as Error).message);
       pc.close();
       pcs.current.delete(id);
       dcs.current.delete(id);
@@ -124,12 +129,12 @@ export function Sender({ onBack }: { onBack: () => void }) {
     if (!pc) return;
     try {
       const desc = decodeSignal(code);
-      if (desc.type !== 'answer') throw new Error('Ese código no es una respuesta del oyente');
+      if (desc.type !== 'answer') throw new Error(t.sender.notAnswer);
       await pc.setRemoteDescription(desc);
       patch(id, { answered: true, state: pc.connectionState });
       setError('');
     } catch (e) {
-      setError('Respuesta inválida: ' + (e as Error).message);
+      setError(t.sender.answerError + (e as Error).message);
     }
   };
 
@@ -143,10 +148,10 @@ export function Sender({ onBack }: { onBack: () => void }) {
   if (!stream) {
     return (
       <main className="container">
-        <button className="link" onClick={onBack}>← Volver</button>
-        <h2>Emisor</h2>
-        <p className="muted">Coloca este celular cerca del bebé, conectado a la corriente.</p>
-        <button className="big" onClick={start}>🎤 Iniciar micrófono</button>
+        <button className="link" onClick={onBack}>{t.common.back}</button>
+        <h2>{t.sender.title}</h2>
+        <p className="muted">{t.sender.intro}</p>
+        <button className="big" onClick={start}>{t.sender.startMic}</button>
         {error && <p className="warn">{error}</p>}
       </main>
     );
@@ -154,51 +159,49 @@ export function Sender({ onBack }: { onBack: () => void }) {
 
   return (
     <main className="container">
-      <button className="link" onClick={() => { stop(); onBack(); }}>← Volver</button>
-      <h2>Emisor activo 🔴</h2>
-      <p className="small">Nivel del micrófono:</p>
+      <button className="link" onClick={() => { stop(); onBack(); }}>{t.common.back}</button>
+      <h2>{t.sender.active}</h2>
+      <p className="small">{t.sender.micLevel}</p>
       <LevelMeter level={level} />
 
       {paused && (
-        <p className="status wait"><strong>⏸ Escucha en pausa: no se envía audio a los oyentes.</strong></p>
+        <p className="status wait"><strong>{t.sender.paused}</strong></p>
       )}
       <button className="big" onClick={() => setPausedAll(!paused)}>
-        {paused ? '▶ Reanudar escucha' : '⏸ Pausar escucha'}
+        {paused ? t.sender.resume : t.sender.pause}
       </button>
 
-      <button className="big" onClick={addListener}>➕ Añadir oyente</button>
+      <button className="big" onClick={addListener}>{t.sender.addListener}</button>
 
       {sessions.map((s) => (
         <section key={s.id} className="card">
           <p>
-            <strong>Oyente {s.id}</strong> — {s.answered ? connLabel(s.state) : 'esperando que escanee su respuesta'}
+            <strong>{t.sender.listenerN(s.id)}</strong> — {s.answered ? connLabel(s.state) : t.sender.waitingScan}
           </p>
           {s.answered && connTone(s.state) !== 'ok' && (
             <p className={`status ${connTone(s.state)}`}>
-              {s.state === 'failed'
-                ? 'La conexión falló. Revisa la WiFi y usa "Quitar oyente" y "Añadir oyente".'
-                : 'Conectando con el oyente…'}
+              {s.state === 'failed' ? t.sender.failed : t.sender.connecting}
             </p>
           )}
           {!s.answered && (
             <>
-              <p className="small">1) El oyente escanea este QR (o pega el código):</p>
+              <p className="small">{t.sender.step1}</p>
               <QrShow text={s.offerCode} />
               <CopyButton text={formatSignal(s.offerCode)} />
               <details>
-                <summary className="small">Ver código de texto</summary>
+                <summary className="small">{t.qr.textCode}</summary>
                 <textarea readOnly rows={3} value={formatSignal(s.offerCode)} onFocus={(e) => e.currentTarget.select()} />
               </details>
-              <p className="small">2) Luego lee la respuesta del oyente:</p>
+              <p className="small">{t.sender.step2}</p>
               <div className="row">
-                <button onClick={() => setScanFor(s.id)}>📷 Escanear respuesta</button>
+                <button onClick={() => setScanFor(s.id)}>{t.sender.scanAnswer}</button>
                 <button className="secondary" onClick={() => { setPasteFor(s.id); setPasteText(''); }}>
-                  📋 Pegar respuesta
+                  {t.sender.pasteAnswer}
                 </button>
               </div>
             </>
           )}
-          <button className="danger" onClick={() => removeListener(s.id)}>Quitar oyente</button>
+          <button className="danger" onClick={() => removeListener(s.id)}>{t.sender.removeListener}</button>
         </section>
       ))}
 
@@ -213,15 +216,15 @@ export function Sender({ onBack }: { onBack: () => void }) {
         <section className="card">
           <textarea
             rows={3}
-            placeholder="Pega aquí el código de respuesta"
+            placeholder={t.sender.pastePlaceholder}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
           />
           <div className="row">
             <button onClick={() => { const id = pasteFor; setPasteFor(null); void applyAnswer(id, pasteText); }}>
-              Aplicar
+              {t.common.apply}
             </button>
-            <button className="secondary" onClick={() => setPasteFor(null)}>Cancelar</button>
+            <button className="secondary" onClick={() => setPasteFor(null)}>{t.common.cancel}</button>
           </div>
         </section>
       )}

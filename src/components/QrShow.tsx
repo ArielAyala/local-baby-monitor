@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { useI18n } from '../lib/i18n';
 
 export function QrShow({ text }: { text: string }) {
+  const { t } = useI18n();
   const [src, setSrc] = useState('');
-  const [error, setError] = useState('');
+  const [tooLarge, setTooLarge] = useState(false);
 
   useEffect(() => {
-    setError('');
+    setTooLarge(false);
     QRCode.toDataURL(text, { errorCorrectionLevel: 'L', margin: 1, width: 320 })
       .then(setSrc)
-      .catch(() => setError('El código es demasiado grande para QR. Usa copiar/pegar.'));
+      .catch(() => setTooLarge(true));
   }, [text]);
 
-  if (error) return <p className="warn">{error}</p>;
-  return src ? <img src={src} alt="Código QR" className="qr" /> : <p className="muted">Generando QR…</p>;
+  if (tooLarge) return <p className="warn">{t.qr.tooLarge}</p>;
+  return src ? <img src={src} alt={t.qr.alt} className="qr" /> : <p className="muted">{t.qr.generating}</p>;
 }

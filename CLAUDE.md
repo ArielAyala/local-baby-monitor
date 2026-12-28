@@ -13,7 +13,7 @@ npm run preview   # serve dist/ locally
 
 - There is no test framework and no lint script. `npm run build` (which runs the TypeScript check) is the only automated verification.
 - `npx tsc --noEmit` type-checks the whole project (`src/` and `vite.config.ts`); there is no single-test command because there are no tests.
-- UI strings and code comments are in Spanish. Keep new user-facing text in Spanish to match.
+- Code comments are mostly in Spanish. User-facing text is NOT written inline: every UI string lives in `src/lib/i18n.ts`, in both the `es` and `en` objects (`en` must have the same keys; the `Strings` type makes the build fail otherwise). Components read it with `useI18n()`, and non-React code (e.g. `signal.ts`) uses `getStrings()`.
 
 ## Architecture
 
@@ -32,9 +32,10 @@ The app is a static React PWA (no backend) that streams a baby's microphone audi
 
 **Sender (`src/modes/Sender.tsx`)** holds one microphone `MediaStream` and a `Map<id, RTCPeerConnection>` of listeners (`pcs` ref), mirrored in React state as `SessionView[]` for rendering. Each listener has its own connection and goes through offer → answer states. Mic constraints deliberately disable echo cancellation and noise suppression.
 
-**Listener (`src/modes/Listener.tsx`)** has a single `RTCPeerConnection` (`pcRef`). It gates the UI behind a "Empezar" step that acquires and immediately releases a mic track. This is intentional: it makes the browser expose real IPs in ICE candidates instead of mDNS `.local` names, which often fail to resolve between phones. The listener never sends audio; incoming `ontrack` streams are attached to a `<audio>` element.
+**Listener (`src/modes/Listener.tsx`)** has a single `RTCPeerConnection` (`pcRef`). It gates the UI behind a "Start" / "Empezar" step that acquires and immediately releases a mic track. This is intentional: it makes the browser expose real IPs in ICE candidates instead of mDNS `.local` names, which often fail to resolve between phones. The listener never sends audio; incoming `ontrack` streams are attached to a `<audio>` element.
 
 **Shared helpers:**
+- `src/lib/i18n.ts`: Spanish/English strings and language choice. The choice is saved in `localStorage` (`lang`); without a saved choice it follows the browser language. The switch lives on the home screen only.
 - `src/lib/audioLevel.ts` (`useAudioLevel`): AudioContext analyser that drives the `LevelMeter` for the sender.
 - `src/lib/wakeLock.ts`: module-level Screen Wake Lock manager. It keeps a `wanted` flag and re-acquires on `visibilitychange`, because the browser releases the lock when the app is backgrounded. Import side effects (the `visibilitychange` listener) run at module load.
 - `src/components/QrShow.tsx` (generate QR) and `QrScan.tsx` (camera + `jsqr`; iOS Safari lacks `BarcodeDetector`, so jsQR is used).
@@ -44,4 +45,4 @@ The app is a static React PWA (no backend) that streams a baby's microphone audi
 ## Constraints to keep in mind
 
 - Browser APIs used here (WebRTC, `getUserMedia`, Wake Lock) behave differently on Android vs iOS Safari. The README's "Limitaciones" section documents known platform issues (iOS listener audio stops when the screen locks; Android background pauses the mic). Check it before changing lifecycle behavior.
-- Connections do not survive a WiFi change on the sender; the UI workaround is "Quitar oyente" then "Añadir oyente".
+- Connections do not survive a WiFi change on the sender; the UI workaround is "Remove listener" / "Quitar oyente" then "Add listener" / "Añadir oyente".

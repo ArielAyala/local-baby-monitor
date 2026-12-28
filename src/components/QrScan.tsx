@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import { useI18n } from '../lib/i18n';
 
 // Uses the rear camera and decodes QR codes with jsQR (BarcodeDetector does not exist on iOS Safari).
 export function QrScan({ onResult, onCancel }: { onResult: (text: string) => void; onCancel: () => void }) {
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
@@ -48,7 +50,7 @@ export function QrScan({ onResult, onCancel }: { onResult: (text: string) => voi
         await video.play();
         scan();
       } catch (e) {
-        setError('No se pudo abrir la cámara: ' + (e as Error).message);
+        setError((e as Error).message);
       }
     })();
 
@@ -62,8 +64,8 @@ export function QrScan({ onResult, onCancel }: { onResult: (text: string) => voi
   return (
     <div className="scanner">
       <video ref={videoRef} playsInline muted />
-      {error && <p className="warn">{error}</p>}
-      <button className="secondary" onClick={onCancel}>Cancelar escaneo</button>
+      {error && <p className="warn">{t.qr.cameraError + error}</p>}
+      <button className="secondary" onClick={onCancel}>{t.qr.cancelScan}</button>
     </div>
   );
 }

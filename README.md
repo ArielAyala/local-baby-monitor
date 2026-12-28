@@ -33,21 +33,24 @@ git push --follow-tags
 
 ## Usage
 
-The UI labels are in Spanish, as shown in the app.
+The UI is available in **Spanish and English**. It follows the browser language by default; use the
+🌐 switch on the home screen to change it (the choice is remembered on the phone). The labels below are in English.
 
-1. **Sender** (an older Android phone, next to the baby, charging): tap "Iniciar micrófono", then "Añadir oyente".
+1. **Sender** (an older Android phone, next to the baby, charging): tap "Start microphone", then "Add listener".
    A QR code is shown.
-2. **Listener** (your phone): tap "Empezar" (grants microphone access, only for the connection) →
-   "Escanear código del emisor" → shows the answer QR code.
-3. **Sender**: tap "Escanear respuesta" and scan the listener's QR code. Done: the audio plays on the listener.
+2. **Listener** (your phone): tap "Start" (grants microphone access, only for the connection) →
+   "Scan sender code" → shows the answer QR code.
+3. **Sender**: tap "Scan answer" and scan the listener's QR code. Done: the connection is established, but listening
+   starts **paused** so no sound is sent while you are still next to the sender. Place the sender in the baby's room,
+   walk away, and tap "▶ Resume sender" on the listener (or "Resume listening" on the sender).
 4. Each additional listener (your spouse) repeats steps 2 and 3 with their phone.
 
-If the camera does not work, use "Copiar/Pegar código" (copy/paste the code).
+If the camera does not work, use "Paste code" (copy/paste the code).
 
 ### Pausing the listening from a listener
 
-When the baby wakes up, tap **⏸ Pausar emisor** on any connected listener. The sender stops
-sending audio to all listeners, but the connection stays alive: tap **▶ Reanudar emisor** when the baby
+Listening also starts paused when the sender microphone is turned on (see step 3 above). When the baby wakes up, tap **⏸ Pause sender** on any connected listener. The sender stops
+sending audio to all listeners, but the connection stays alive: tap **▶ Resume sender** when the baby
 falls asleep again, without scanning a QR code. The sender also shows the status and has its own pause button.
 
 Note: while paused, the microphone is still active (the system microphone indicator stays on); only silence is sent.
@@ -59,7 +62,7 @@ Note: while paused, the microphone is still active (the system microphone indica
 - **iPhone as a listener**: audio stops if you lock the screen or switch apps. Keep the screen on.
 - **Sender**: keep the screen on and the phone charging. Android may pause the microphone when the app is in the background.
 - Without STUN/TURN servers there is no connection outside the local network (this is intentional for this use case).
-- Connections are lost if the sender changes WiFi networks; use "Quitar oyente" and "Añadir oyente" to reconnect.
+- Connections are lost if the sender changes WiFi networks; use "Remove listener" and "Add listener" to reconnect.
 
 ## Stack
 

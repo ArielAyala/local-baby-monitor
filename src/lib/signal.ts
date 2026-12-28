@@ -13,26 +13,29 @@
 //   [4]  SSRC (0 in answers)
 //   [n]  number of candidates, each: [4] IPv4 + [2] port
 
+import { getStrings } from './i18n';
+
 const VERSION = 2; // v2 añade la sección de canal de datos (control de pausa)
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const HOST_PRIORITY = 2130706431;
 
-function first(sdp: string, re: RegExp, what: string): string {
+function first(sdp: string, re: RegExp): string {
   const m = sdp.match(re);
-  if (!m) throw new Error(`No se encontró ${what} en la descripción`);
+  if (!m) throw new Error(getStrings().signal.missing);
   return m[1];
 }
 
 export function encodeSignal(desc: RTCSessionDescription): string {
   const sdp = desc.sdp ?? '';
   const isAnswer = desc.type === 'answer';
+  const s = getStrings().signal;
 
-  const ufrag = first(sdp, /^a=ice-ufrag:(\S+)/m, 'ufrag ICE');
-  const pwd = first(sdp, /^a=ice-pwd:(\S+)/m, 'pwd ICE');
-  const fpHex = first(sdp, /^a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/m, 'huella sha-256');
-  const pt = Number(first(sdp, /^a=rtpmap:(\d+) opus\/48000/im, 'códec Opus'));
+  const ufrag = first(sdp, /^a=ice-ufrag:(\S+)/m);
+  const pwd = first(sdp, /^a=ice-pwd:(\S+)/m);
+  const fpHex = first(sdp, /^a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/m);
+  const pt = Number(first(sdp, /^a=rtpmap:(\d+) opus\/48000/im));
   const ssrcMatch = sdp.match(/^a=ssrc:(\d+)/m);
-  if (!ssrcMatch && !isAnswer) throw new Error('No se encontró SSRC en la oferta');
+  if (!ssrcMatch && !isAnswer) throw new Error(s.noSsrc);
   const ssrc = ssrcMatch && !isAnswer ? Number(ssrcMatch[1]) : 0;
 
   const candidates = new Map<string, [number, number, number, number, number]>();
@@ -40,8 +43,8 @@ export function encodeSignal(desc: RTCSessionDescription): string {
     const parts = m.slice(1, 6).map(Number) as [number, number, number, number, number];
     candidates.set(parts.join(' '), parts);
   }
-  if (candidates.size === 0) throw new Error('No hay direcciones IPv4 locales');
-  if (candidates.size > 255) throw new Error('Demasiados candidatos');
+  if (candidates.size === 0) throw new Error(s.noIp);
+  if (candidates.size > 255) throw new Error(s.tooMany);
 
   const bytes: number[] = [];
   bytes.push((VERSION << 4) | (isAnswer ? 1 : 0));
@@ -50,7 +53,7 @@ export function encodeSignal(desc: RTCSessionDescription): string {
     bytes.push(s.length, ...new TextEncoder().encode(s));
   }
   const fp = fpHex.split(':').map((h) => parseInt(h, 16));
-  if (fp.length !== 32) throw new Error('Huella sha-256 inválida');
+  if (fp.length !== 32) throw new Error(s.badFingerprint);
   bytes.push(...fp);
   bytes.push((ssrc >>> 24) & 0xff, (ssrc >>> 16) & 0xff, (ssrc >>> 8) & 0xff, ssrc & 0xff);
   bytes.push(candidates.size);
@@ -131,7 +134,7 @@ export function decodeSignal(code: string): RTCSessionDescriptionInit {
     ];
     return { type: isAnswer ? 'answer' : 'offer', sdp: lines.join('\r\n') + '\r\n' };
   } catch {
-    throw new Error('Código inválido');
+    throw new Error(getStrings().signal.invalid);
   }
 }
 
